@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>8AM Survival V53: Balanced</title>
+        <!-- PWA manifest -->
+        <link rel="manifest" href="manifest.json">
+        <link rel="icon" sizes="192x192" href="icon-192.png">
+        <link rel="icon" sizes="512x512" href="icon-512.png">
+    <style>
+        body { 
+            margin: 0; background: #050505; overflow: hidden; font-family: Arial, sans-serif; 
+            touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none;
+            display: flex; justify-content: center; align-items: center; height: 100vh; width: 100vw;
+        }
+        #game-wrapper { position: relative; width: 100%; max-width: 420px; height: 100%; max-height: 800px; background: #27ae60; box-shadow: 0 0 20px #000; overflow: hidden; }
+        canvas { display: block; width: 100%; height: 100%; }
+        
+        .ui-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; background: rgba(0,0,0,0.92); z-index: 100; text-align: center; }
+        .btn { padding: 15px 0; font-size: 18px; font-weight: bold; border: none; border-radius: 5px; cursor: pointer; margin: 8px; width: 220px; color: #fff; }
+        .setting-row { margin: 5px; color: #fff; font-weight: bold; display: flex; align-items: center; gap: 10px; font-size: 14px; }
+        .toggle-btn { padding: 5px 15px; background: #444; border: 2px solid #666; color: #fff; cursor: pointer; border-radius: 5px; font-weight: bold; }
+        .toggle-btn.active { background: #2ecc71; border-color: #fff; }
+        #hud { position: absolute; top: 15px; left: 15px; color: #fff; font-size: 14px; font-weight: bold; z-index: 50; background: rgba(0,0,0,0.6); padding: 8px 15px; border-radius: 10px; border: 1px solid #fff; pointer-events: none; }
+        #mission-text { position: absolute; top: 100px; width: 100%; text-align: center; color: #f1c40f; font-size: 20px; font-weight: bold; display: none; z-index: 60; text-shadow: 2px 2px #000; pointer-events: none; }
+        #weather-tag { position: absolute; top: 15px; right: 15px; background: rgba(0,0,0,0.7); padding: 6px 12px; border-radius: 5px; color: #f1c40f; z-index: 50; font-weight: bold; font-size: 12px; pointer-events: none; }
+        .lb-container { background: rgba(0,0,0,0.8); border: 2px solid #f1c40f; border-radius: 5px; padding: 15px; width: 260px; max-height: 300px; overflow-y: auto; margin-bottom: 15px; }
+        .lb-row { display: flex; justify-content: space-between; color: #fff; font-size: 16px; padding: 5px 0; border-bottom: 1px solid #444; }
+        .lb-row.rank-1 { color: #f1c40f; font-weight: bold; }
+        .lb-row.rank-2 { color: #bdc3c7; font-weight: bold; }
+        .lb-row.rank-3 { color: #cd7f32; font-weight: bold; }
+        #err-log { position: absolute; top:0; left:0; width:100%; background:red; color:white; padding:10px; z-index:9999; display:none; font-size:12px; font-weight:bold; }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <div id="err-log"></div>
+    <div id="hud"><span id="txt-score-lbl">SCORE</span>: <span id="s-v">0</span> | ❤️ <span id="l-v">1</span></div>
+    <div id="mission-text">MISSION!</div>
+    <div id="weather-tag">WEATHER: SUN</div>
+
+    <div id="start-screen" class="ui-screen">
+        <h1 style="color:#f1c40f; font-size: 36px; margin: 0 0 10px 0;">URBAN RIDER</h1>
+        <div class="setting-row">
+            <span id="txt-lang" style="width: 100px; text-align: right;">NGÔN NGỮ:</span>
+            <button class="toggle-btn active" id="btn-vi" onclick="app.setLang('vi')">VI</button>
+            <button class="toggle-btn" id="btn-en" onclick="app.setLang('en')">EN</button>
+        </div>
+        <div class="setting-row">
+            <span id="txt-sound" style="width: 100px; text-align: right;">ÂM THANH:</span>
+            <button class="toggle-btn active" id="btn-s-on" onclick="app.setSound(true)">ON</button>
+            <button class="toggle-btn" id="btn-s-off" onclick="app.setSound(false)">OFF</button>
+        </div>
+        <hr style="width: 60%; border: 0.5px solid #444; margin: 15px 0;">
+        <button class="btn" style="background:#2ecc71; box-shadow: 0 5px 0 #1e8449;" id="txt-lb-btn" onclick="app.openLB()">🏆 BẢNG ĐIỂM</button>
+        <button class="btn" style="background:#2980b9; box-shadow: 0 5px 0 #1c5982;" onclick="app.start('ken')">🚀 KEN</button>
+        <button class="btn" style="background:#f1c40f; color:#000; box-shadow: 0 5px 0 #b3910b;" onclick="app.start('lyna')">✨ LYNA</button>
+    </div>
+
+    <div id="lb-screen" class="ui-screen" style="display:none;">
+        <h1 style="color:#f1c40f; font-size: 24px; margin-bottom: 15px;" id="txt-lb-title">BẢNG XẾP HẠNG</h1>
+        <div class="lb-container" id="lb-list"></div>
+        <button class="btn" style="background:#e74c3c; box-shadow: 0 5px 0 #c0392b;" id="txt-lb-close" onclick="app.closeLB()">ĐÓNG</button>
+    </div>
+
+    <div id="over-screen" class="ui-screen" style="display:none;">
+        <h1 id="txt-over" style="color:#e74c3c; font-size: 36px;">TAI NẠN!</h1>
+        <p id="f-score" style="color:#f1c40f; font-size: 20px; margin-bottom: 20px;">0</p>
+        <button id="txt-retry" class="btn" style="background:#fff; color:#000;" onclick="location.reload()">THỬ LẠI</button>
+    </div>
+
+    <canvas id="gameCanvas" width="380" height="680"></canvas>
+</div>
+
+<script>
+window.onerror = function(m, u, l) {
+    document.getElementById("err-log").style.display = "block";
+    document.getElementById("err-log").innerText = "LỖI: " + m + " (Dòng " + l + ")";
+    return false;
+};
+
+var app = {
+    c: document.getElementById("gameCanvas"),
+    W: 380, H: 680,
+    ROAD: { x: 30, w: 320 },
+    s: { active: false, score: 0, lives: 1, frame: 0, type: 'ken', speed: 8.5, inv: 0, m: null },
+    p: { x: 190, y: 550, miss: 0 },
+    obs: [], trees: [],
+    drag: { active: false, startX: 0, startY: 0 },
+    keys: { L: false, R: false, U: false, D: false },
+    curT: "SUN", sndOn: true, aCtx: null, curL: 'vi',
+    colors: ['#ff9ff3', '#feca57', '#ff6b6b', '#48dbfb', '#1dd1a1'],
+    terr: { SUN: { r: "#34495e", t: 1 }, PITTER: { r: "#2c3e50", t: 2 }, GUST: { r: "#1e2c3b", t: 3, w: true }, SMOG: { r: "#3d4e5f", t: 1, h: true } },
+    LANG: {
+        vi: { s: "ĐIỂM", l: "NGÔN NGỮ:", snd: "ÂM THANH:", o: "TAI NẠN!", r: "THỬ LẠI", w: "THỜI TIẾT: ", m1: "NHIỆM VỤ: TẠT ĐẦU!", m2: "XUẤT SẮC! +500", m3: "THẤT BẠI!", lbBtn: "🏆 BẢNG ĐIỂM", lbTitle: "TOP 10 ĐIỂM CAO", lbClose: "ĐÓNG", lbEmpty: "Chưa có kỷ lục!" },
+        en: { s: "SCORE", l: "LANGUAGE:", snd: "SOUND:", o: "CRASHED!", r: "RETRY", w: "WEATHER: ", m1: "MISSION: CUT OFF!", m2: "SUCCESS! +500", m3: "FAILED!", lbBtn: "🏆 RANKING", lbTitle: "TOP 10 SCORES", lbClose: "CLOSE", lbEmpty: "No records yet!" }
+    }
+};
+app.ctx = app.c.getContext("2d");
+
+app.setLang = function(l) {
+    app.curL = l; var lg = app.LANG[l];
+    document.getElementById("btn-vi").className = (l === 'vi' ? "toggle-btn active" : "toggle-btn");
+    document.getElementById("btn-en").className = (l === 'en' ? "toggle-btn active" : "toggle-btn");
+    document.getElementById("txt-lang").innerText = lg.l;
+    document.getElementById("txt-sound").innerText = lg.snd;
+    document.getElementById("txt-over").innerText = lg.o;
+    document.getElementById("txt-retry").innerText = lg.r;
+    document.getElementById("txt-score-lbl").innerText = lg.s;
+    document.getElementById("weather-tag").innerText = lg.w + app.curT;
+    document.getElementById("txt-lb-btn").innerText = lg.lbBtn;
+    document.getElementById("txt-lb-title").innerText = lg.lbTitle;
+    document.getElementById("txt-lb-close").innerText = lg.lbClose;
+};
+
+app.setSound = function(v) {
+    app.sndOn = v;
+    document.getElementById("btn-s-on").className = (v ? "toggle-btn active" : "toggle-btn");
+    document.getElementById("btn-s-off").className = (!v ? "toggle-btn active" : "toggle-btn");
+    if (v && !app.aCtx) { var AC = window.AudioContext || window.webkitAudioContext; if (AC) app.aCtx = new AC(); }
+};
+
+app.playT = function(f, t, d, v) {
+    if (!app.sndOn || !app.aCtx) return;
+    try {
+        if (app.aCtx.state === 'suspended') app.aCtx.resume();
+        var o = app.aCtx.createOscillator(), g = app.aCtx.createGain();
+        o.type = t; o.frequency.setValueAtTime(f, app.aCtx.currentTime);
+        g.gain.setValueAtTime(v, app.aCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.01, app.aCtx.currentTime + d);
+        o.connect(g); g.connect(app.aCtx.destination);
+        o.start(); o.stop(app.aCtx.currentTime + d);
+    } catch(e) {}
+};
+
+app.saveLB = function() {
+    var fs = Math.floor(app.s.score); if (fs <= 0) return;
+    var sc = []; try { var sv = localStorage.getItem("ur_v53"); if (sv) sc = JSON.parse(sv); } catch(e){}
+    sc.push({ s: fs, t: app.s.type });
+    sc.sort(function(a, b) { return b.s - a.s; });
+    sc = sc.slice(0, 10);
+    try { localStorage.setItem("ur_v53", JSON.stringify(sc)); } catch(e){}
+};
+
+app.openLB = function() {
+    var sc = []; try { var sv = localStorage.getItem("ur_v53"); if (sv) sc = JSON.parse(sv); } catch(e){}
+    var h = "";
+    if (sc.length === 0) h = "<div style='text-align:center; color:#bdc3c7;'>" + app.LANG[app.curL].lbEmpty + "</div>";
+    else {
+        for(var i=0; i<sc.length; i++) {
+            var cls = (i===0) ? "rank-1" : ((i===1) ? "rank-2" : ((i===2) ? "rank-3" : ""));
+            var ic = sc[i].t === 'ken' ? "🚀" : "✨";
+            h += "<div class='lb-row "+cls+"'><span>"+(i+1)+". "+ic+"</span><span>"+sc[i].s+"</span></div>";
+        }
+    }
+    document.getElementById("lb-list").innerHTML = h;
+    document.getElementById("start-screen").style.display = "none";
+    document.getElementById("lb-screen").style.display = "flex";
+};
+app.closeLB = function() { document.getElementById("lb-screen").style.display = "none"; document.getElementById("start-screen").style.display = "flex"; };
+
+window.addEventListener("keydown", function(e) { var k=e.keyCode; if(k===37)app.keys.L=true; if(k===39)app.keys.R=true; if(k===38)app.keys.U=true; if(k===40)app.keys.D=true; });
+window.addEventListener("keyup", function(e) { var k=e.keyCode; if(k===37)app.keys.L=false; if(k===39)app.keys.R=false; if(k===38)app.keys.U=false; if(k===40)app.keys.D=false; });
+
+window.addEventListener("touchstart", function(e) { 
+    if(!app.s.active) return;
+    e.preventDefault(); 
+    app.drag.active = true;
+    app.drag.startX = e.touches[0].clientX;
+    app.drag.startY = e.touches[0].clientY;
+}, {passive: false});
+
+window.addEventListener("touchmove", function(e) {
+    if(!app.s.active || !app.drag.active) return;
+    e.preventDefault();
+    var curX = e.touches[0].clientX;
+    var curY = e.touches[0].clientY;
+    var dx = (curX - app.drag.startX) * 1.8;
+    var dy = (curY - app.drag.startY) * 1.8;
+    app.p.x += dx; app.p.y += dy;
+    app.drag.startX = curX; app.drag.startY = curY;
+}, {passive: false});
+
+window.addEventListener("touchend", function() { app.drag.active = false; });
+
+app.drawP = function(x, y, t, fr, isE, c) {
+    var cx = app.ctx; cx.save(); cx.translate(x, y);
+    cx.fillStyle = isE ? c : (t === 'ken' ? '#0984e3' : '#f1c40f'); cx.fillRect(-15, -20, 30, 50);
+    cx.fillStyle = "#111"; cx.fillRect(-22, -22, 44, 6);
+    var sC = isE ? "#34495e" : (t === 'ken' ? '#7f8c8d' : '#ff9ff3');
+    cx.fillStyle = sC; cx.fillRect(-12, 10, 24, 10);
+    cx.strokeStyle = sC; cx.lineWidth = 6; cx.lineCap = "round";
+    cx.beginPath(); cx.moveTo(-10, 15); cx.lineTo(-18, -20); cx.stroke(); cx.beginPath(); cx.moveTo(10, 15); cx.lineTo(18, -20); cx.stroke();
+    cx.fillStyle = isE ? "#ff9ff3" : (t === 'ken' ? "#2ecc71" : "#e67e22"); cx.beginPath(); cx.arc(0, -5, 12, 0, Math.PI*2); cx.fill();
+    cx.fillStyle = "#000"; cx.fillRect(-8, -10, 16, 4);
+    if(!isE){ if(t==='ken'){ cx.fillStyle="#2c3e50"; cx.fillRect(15,20,15,12); } else { cx.strokeStyle="#8d5524"; cx.lineWidth=8; cx.beginPath(); cx.moveTo(0,5); cx.lineTo((fr%20>10)?5:-5, 30); cx.stroke(); } }
+    if(app.s.inv>0 && Math.floor(fr/5)%2===0) cx.globalAlpha=0.3;
+    cx.restore();
+};
+
+app.drawC = function(x, y, c) {
+    var cx = app.ctx; cx.fillStyle=c; cx.fillRect(x-24, y-45, 48, 90);
+    cx.fillStyle="rgba(236,240,241,0.8)"; cx.fillRect(x-18, y-30, 36, 18); cx.fillRect(x-18, y+20, 36, 15);
+    cx.fillStyle="#ff4757"; cx.fillRect(x-20, y+40, 12, 5); cx.fillRect(x+8, y+40, 12, 5);
+};
+
+app.drawT = function(x, y, t) {
+    var cx = app.ctx; cx.fillStyle="#3e2723"; cx.fillRect(x-4, y+10, 8, 30);
+    cx.fillStyle = (t===1)?"#1e5d2f":(t===2?"#2ecc71":"#0a7e3a"); cx.beginPath(); cx.arc(x, y, 30, 0, Math.PI*2); cx.fill();
+};
+
+app.spawn = function() {
+    var lx = (Math.random()<0.4) ? app.p.x+(Math.random()*40-20) : app.ROAD.x+35+Math.random()*(app.ROAD.w-70);
+    var cl = true; for(var i=0; i<app.obs.length; i++) if(Math.abs(app.obs[i].x-lx)<45 && app.obs[i].y<200) cl=false;
+    if(cl){
+        var r = Math.random(), o = {x:lx, y:-120, bx:lx, off:Math.random()*6, p:false};
+        if(r<0.08) o.t='coffee'; else if(r<0.18) o.t='puddle';
+        else if(r<0.55){ o.t='ninja'; o.s=5; o.c=app.colors[Math.floor(Math.random()*app.colors.length)]; }
+        else{ o.t='car'; o.s=4; o.c=['#c0392b','#2980b9','#34495e'][Math.floor(Math.random()*3)]; }
+        app.obs.push(o);
+    }
+};
+
+app.upd = function() {
+    app.s.frame++; app.s.score+=0.15; if(app.s.inv>0) app.s.inv--;
+    if(app.s.frame%15===0) app.playT(100+Math.random()*20, 'square', 0.05, 0.03);
+    if(app.s.frame%800===0){ var a=["SUN","PITTER","GUST","SMOG"]; app.curT=a[(a.indexOf(app.curT)+1)%a.length]; document.getElementById("weather-tag").innerText=app.LANG[app.curL].w+app.curT; }
+    
+    if(app.keys.L) app.p.x-=8.5; if(app.keys.R) app.p.x+=8.5;
+    if(app.keys.U) app.p.y-=5; if(app.keys.D) app.p.y+=6;
+    
+    if(app.p.x < app.ROAD.x+20) app.p.x = app.ROAD.x+20; if(app.p.x > app.ROAD.x+app.ROAD.w-20) app.p.x = app.ROAD.x+app.ROAD.w-20;
+    if(app.p.y > app.H - 50) app.p.y = app.H - 50; if(app.p.y < 80) app.p.y = 80;
+    
+    if(app.s.frame%30===0) app.spawn(); if(app.s.frame%25===0) app.trees.push({x:Math.random()>0.5?15:365, y:-80, t:app.terr[app.curT].t});
+
+    for(var i=app.obs.length-1; i>=0; i--){
+        var o = app.obs[i]; o.y += app.s.speed - (o.s||0);
+        if(o.t==='ninja'){ o.x = o.bx + Math.sin(app.s.frame*0.04+o.off)*90; if(o.x<app.ROAD.x+25) o.x=app.ROAD.x+25; if(o.x>app.ROAD.x+app.ROAD.w-25) o.x=app.ROAD.x+app.ROAD.w-25; }
+        
+        var dx = Math.abs(app.p.x-o.x), dy = Math.abs(app.p.y-o.y);
+        
+        if(app.s.m && o.t==='car'){
+            if(dx<65 && (o.y-app.p.y)>30 && (o.y-app.p.y)<100){
+                app.playT(800,'sine',0.2,0.1); setTimeout(function(){app.playT(1200,'sine',0.3,0.1);},200);
+                app.s.score+=500; // CẬP NHẬT ĐIỂM XUỐNG 500
+                app.s.inv=150; app.s.m=null;
+                document.getElementById("mission-text").style.color="#f1c40f"; document.getElementById("mission-text").innerText=app.LANG[app.curL].m2;
+                setTimeout(function(){document.getElementById("mission-text").style.display="none";},1200);
+            } else if(o.y > app.p.y+60 && !o.p){
+                o.p = true; app.p.miss++;
+                if(app.p.miss >= 3){
+                    app.playT(200,'sawtooth',0.4,0.2); app.s.m=null;
+                    document.getElementById("mission-text").style.color="#e74c3c"; document.getElementById("mission-text").innerText=app.LANG[app.curL].m3;
+                    setTimeout(function(){document.getElementById("mission-text").style.display="none";},1500);
+                }
+            }
+        }
+        
+        var hX = (o.t==='car')?32:25, hY = (o.t==='car')?60:40;
+        if(dx<hX && dy<hY){
+            if(o.t==='coffee'){ app.playT(600,'sine',0.1,0.1); app.s.m=true; app.p.miss=0; document.getElementById("mission-text").style.display="block"; document.getElementById("mission-text").style.color="#f1c40f"; document.getElementById("mission-text").innerText=app.LANG[app.curL].m1; app.obs.splice(i,1); }
+            else if(o.t==='puddle'){ app.playT(200,'triangle',0.1,0.1); app.s.score=Math.max(0,app.s.score-50); app.obs.splice(i,1); }
+            else if(app.s.inv<=0){
+                app.playT(150,'sawtooth',0.4,0.2); app.s.lives--;
+                if(app.s.lives<=0){ app.s.active=false; app.saveLB(); document.getElementById("over-screen").style.display="flex"; document.getElementById("f-score").innerText=app.LANG[app.curL].s+": "+Math.floor(app.s.score); }
+                else { app.s.inv=80; app.obs.splice(i,1); }
+            }
+        }
+        if(o.y>850) app.obs.splice(i,1);
+    }
+    for(var j=app.trees.length-1; j>=0; j--){ app.trees[j].y+=app.s.speed; if(app.trees[j].y>850) app.trees.splice(j,1); }
+};
+
+app.drw = function() {
+    app.ctx.clearRect(0,0,app.W,app.H);
+    app.ctx.fillStyle = app.terr[app.curT].r; app.ctx.fillRect(app.ROAD.x, 0, app.ROAD.w, app.H);
+    app.ctx.fillStyle = "#ffffff";
+    for(var i=0; i<8; i++){ var off=(app.s.frame*app.s.speed)%200; app.ctx.fillRect(app.ROAD.x+app.ROAD.w/3, i*200+off-200, 4, 80); app.ctx.fillRect(app.ROAD.x+app.ROAD.w*2/3, i*200+off-200, 4, 80); }
+    for(var k=0; k<app.trees.length; k++) app.drawT(app.trees[k].x, app.trees[k].y, app.trees[k].t);
+    for(var m=0; m<app.obs.length; m++){
+        var o=app.obs[m];
+        if(o.t==='car') app.drawC(o.x,o.y,o.c); else if(o.t==='ninja') app.drawP(o.x,o.y,'',app.s.frame,true,o.c);
+        else if(o.t==='coffee'){ app.ctx.font="36px Arial"; app.ctx.fillText("☕",o.x-18,o.y+12); }
+        else if(o.t==='puddle'){ app.ctx.fillStyle="rgba(41,128,185,0.7)"; app.ctx.beginPath(); app.ctx.arc(o.x,o.y,18,0,Math.PI*2); app.ctx.fill(); }
+    }
+    if(app.terr[app.curT].w){ app.ctx.strokeStyle="rgba(255,255,255,0.2)"; app.ctx.lineWidth=1; for(var n=0;n<5;n++){ var rx=Math.random()*app.W, ry=Math.random()*app.H; app.ctx.beginPath(); app.ctx.moveTo(rx,ry); app.ctx.lineTo(rx+80,ry+40); app.ctx.stroke(); } }
+    if(app.terr[app.curT].h){ app.ctx.fillStyle="rgba(120,120,120,0.2)"; app.ctx.fillRect(0,0,app.W,app.H); }
+    app.drawP(app.p.x, app.p.y, app.s.type, app.s.frame, false, "");
+    document.getElementById("s-v").innerText = Math.floor(app.s.score); document.getElementById("l-v").innerText = app.s.lives;
+};
+
+app.loop = function() { if(app.s.active){ app.upd(); app.drw(); requestAnimationFrame(app.loop); } };
+
+app.start = function(t) {
+    var docElm = document.documentElement;
+    if (docElm.requestFullscreen) docElm.requestFullscreen();
+    else if (docElm.webkitRequestFullScreen) docElm.webkitRequestFullScreen();
+
+    if(app.sndOn&&app.aCtx&&app.aCtx.state==='suspended') app.aCtx.resume();
+    app.playT(440,'sine',0.2,0.1);
+    app.s.active=true; app.s.type=t; app.s.score=0; app.s.lives=1; app.s.inv=0; app.s.frame=0; app.s.m=null;
+    app.obs=[]; app.trees=[]; app.p.x=app.ROAD.x+app.ROAD.w/2; app.p.y=550; app.p.miss=0; app.curT="SUN";
+    document.getElementById("start-screen").style.display="none"; document.getElementById("over-screen").style.display="none"; document.getElementById("lb-screen").style.display="none";
+    document.getElementById("weather-tag").innerText = app.LANG[app.curL].w + app.curT;
+    app.loop();
+};
+
+window.onload = function() { app.setLang('vi'); app.drw(); };
+</script>
+</body>
+<script>
+// Register service worker for PWA
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function() {
+        navigator.serviceWorker.register('service-worker.js')
+            .then(function(registration) {
+                // Registration successful
+            }, function(err) {
+                // Registration failed
+            });
+    });
+}
+</script>
+</html>
